@@ -1,4 +1,5 @@
-﻿using FinanceDashboard.Model;
+﻿using FinanceDashboard.Client.Model;
+using FinanceDashboard.Model;
 using Microsoft.EntityFrameworkCore;
 
 namespace FinanceDashboard.Data
@@ -16,6 +17,7 @@ namespace FinanceDashboard.Data
         }
 
         public DbSet<ExpensesModel> Expenses => Set<ExpensesModel>();
+        public DbSet<FortuneModel> Fortune => Set<FortuneModel>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -40,6 +42,20 @@ namespace FinanceDashboard.Data
                 //entity.Property(e => e.Image)
                 //    .HasColumnType("varbinary(max)")
                 //    .IsRequired(false);
+            });
+
+            modelBuilder.Entity<FortuneModel>(entity =>
+            {
+                entity.ToTable("Fortune");
+                entity.HasKey(e => e.Guid);
+
+                entity.Property(e => e.Worth)
+                .IsRequired();
+
+                entity.Property(e => e.Timestamp)
+                .HasColumnType("date");
+
+                entity.HasIndex(e => e.Timestamp);
             });
         }
     }

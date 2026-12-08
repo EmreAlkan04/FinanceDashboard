@@ -14,6 +14,7 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 builder.Services.AddScoped<IExpenseService, ExpenseService>();
+builder.Services.AddScoped<IFortuneService, FortuneService>();
 builder.Services.AddControllers();
 
 //builder.Services.Configure<ImageSettings>(
@@ -25,6 +26,8 @@ builder.Services.AddDbContext<FinanceDbContext>(options =>
 });
 
 builder.Services.AddMudServices();
+//builder.Services.AddOpenApi(); 
+builder.Services.AddOpenApiDocument();
 
 var app = builder.Build();
 
@@ -34,6 +37,11 @@ using (var scope = app.Services.CreateScope())
 
     if (app.Environment.IsDevelopment())
     {
+        //app.MapOpenApi();
+
+        app.UseOpenApi();
+        app.UseSwaggerUi();
+
         // Create the database + tables if they don't exist yet.
         // Once you add EF migrations (dotnet ef migrations add InitialCreate)
         // this switches to Migrate() automatically.
@@ -47,20 +55,20 @@ using (var scope = app.Services.CreateScope())
         }
 
         // One-time import of wwwroot/expenses.csv. Does nothing once the table has rows.
-        var csvPath = Path.Combine(app.Environment.WebRootPath, "expenses.csv");
-        var imported = await FinanceDbSeeder.SeedFromCsvAsync(dbContext, csvPath, app.Logger);
-        var total = await dbContext.Expenses.CountAsync();
+        //var csvPath = Path.Combine(app.Environment.WebRootPath, "expenses.csv");
+        //var imported = await FinanceDbSeeder.SeedFromCsvAsync(dbContext, csvPath, app.Logger);
+        //var total = await dbContext.Expenses.CountAsync();
 
-        if (imported == 0 && total > 0)
-        {
-            app.Logger.LogInformation(
-                "Expenses table already contains {Total} rows, CSV import skipped.", total);
-        }
-        else
-        {
-            app.Logger.LogInformation(
-                "Database ready: {Imported} expenses imported from CSV, {Total} in total.", imported, total);
-        }
+        //if (imported == 0 && total > 0)
+        //{
+        //    app.Logger.LogInformation(
+        //        "Expenses table already contains {Total} rows, CSV import skipped.", total);
+        //}
+        //else
+        //{
+        //    app.Logger.LogInformation(
+        //        "Database ready: {Imported} expenses imported from CSV, {Total} in total.", imported, total);
+        //}
     }
     else if (!await dbContext.Database.CanConnectAsync())
     {
@@ -86,7 +94,7 @@ app.UseStaticFiles();
 app.UseAntiforgery();
 app.MapControllers();
 
-app.MapRazorComponents<App>()
+app.MapRazorComponents<FinanceDashboard.Components.App>()
     .AddInteractiveServerRenderMode()
     .AddAdditionalAssemblies(typeof(FinanceDashboard.Client._Imports).Assembly);
 

@@ -7,9 +7,9 @@ namespace FinanceDashboard.Client.DTO
     public class NewExpenseDTO
     {
         [Required]
-        public string Category { get; set; } = string.Empty;
+        public string Category { get; set; }
 
-        [Range(typeof(double), "0", "1000000")]
+        [Required, Range(typeof(double), "0", "1000000")]
         public double Expense { get; set; }
 
         [StringLength(255)]

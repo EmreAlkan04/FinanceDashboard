@@ -2,8 +2,10 @@
 using System.Globalization;
 using FinanceDashboard.Client.DTO;
 using FinanceDashboard.Client.Services;
+using FinanceDashboard.Data;
 using FinanceDashboard.Model;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.IdentityModel.Tokens;
 
 namespace FinanceDashboard.Controllers
 {
@@ -19,10 +21,12 @@ namespace FinanceDashboard.Controllers
         private const int MaxYear = 9999;
 
         private readonly IExpenseService _expenseService;
+        private readonly IConfiguration configuration;
 
-        public ExpensesController(IExpenseService expenseService)
+        public ExpensesController(IExpenseService expenseService, IConfiguration configuration)
         {
             _expenseService = expenseService;
+            this.configuration = configuration;
         }
 
         /// <summary>
@@ -58,11 +62,16 @@ namespace FinanceDashboard.Controllers
         [HttpGet("categories")]
         [ProducesResponseType(typeof(IReadOnlyList<CategoryCostDTO>), StatusCodes.Status200OK)]
         [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
-        public ActionResult<IReadOnlyList<CategoryCostDTO>> GetCategories([FromQuery, Range(MinYear, MaxYear)] int? year)
+        public ActionResult<IReadOnlyList<CategoryCostDTO>> GetCategories([FromQuery, Range(MinYear, MaxYear)] int? year, [FromQuery, Range(1, 12)] int? month)
         {
-            var categories = _expenseService.ExpenseByCategory(year)
+            //TODO: test month expansion (you were sleepy)
+            //After testing: works on first glance :)
+            if (month is not null)
+                month -= 1;
+
+            var categories =  _expenseService.ExpenseByCategory(year, month) 
                 .Select(c => new CategoryCostDTO(c.Category, c.Expense))
-                .ToList();
+                .ToList() ;
 
             return Ok(categories);
         }
@@ -108,14 +117,20 @@ namespace FinanceDashboard.Controllers
         [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
         public ActionResult<ExpensesModel> Create([FromBody] NewExpenseDTO request)
         {
+            var allowedCategories = configuration.GetSection("ExpenseSettings:AllowedCategories").Get<string[]>();
+
+            if (!allowedCategories.Contains(request.Category, StringComparer.Ordinal))
+                return BadRequest();
+
+
             ExpenseDTO expenseDTO = new ExpenseDTO
             {
                 Category = request.Category,
                 Date = DateTime.Now,
                 Expense = request.Expense,
-                Note = request.Note,
+                Note = request.Note ?? null,
                 //Image = null
-            }; 
+            };
 
             var created = _expenseService.AddExpense(expenseDTO);
 
@@ -133,7 +148,7 @@ namespace FinanceDashboard.Controllers
         [ProducesResponseType(StatusCodes.Status204NoContent)]
         [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
         [ProducesResponseType(StatusCodes.Status404NotFound)]
-        public IActionResult Update(int id, [FromBody] ExpenseDTO request)
+        public IActionResult Update(int id, [FromBody] UpdateExpenseDTO request)
         {
             var updated = _expenseService.UpdateExpense(id, request);
 
@@ -141,6 +156,17 @@ namespace FinanceDashboard.Controllers
             {
                 return NotFound();
             }
+
+            return NoContent();
+        }
+
+        [HttpDelete("{id:int}")]
+        public async Task<IActionResult> DeleteExpense(int id)
+        {
+            var success = await _expenseService.DeleteAsync(id);
+
+            if (!success)
+                return NotFound();
 
             return NoContent();
         }

@@ -11,6 +11,7 @@ using System.Security.Policy;
 using System.Text.Json;
 using Microsoft.Extensions.Options;
 using FinanceDashboard.Client.DTO;
+using System.Reflection.Metadata.Ecma335;
 
 namespace FinanceDashboard.Data
 {
@@ -121,6 +122,9 @@ namespace FinanceDashboard.Data
             return montlyExpensesList;
         }
 
+        public double CurrentMonthExpense() => _db.Expenses.Where(s => s.Date.Year.Equals(DateTime.Now.Year)
+        && s.Date.Month.Equals(DateTime.Now.Month)).Select(s => s.Expense).Sum();
+
         public double PercentageConverter(string category, double expenseOfCategory, int? year = null)
         {
             year ??= DateTime.Now.Year;
@@ -168,7 +172,7 @@ namespace FinanceDashboard.Data
                 string.Equals(dto.Note.Trim(), "null", StringComparison.OrdinalIgnoreCase))
                 dto.Note = null;
 
-            Validate(dto);
+            //Validate(dto);
 
             var expense = new ExpensesModel();
             CopyValues(dto, expense);
@@ -179,9 +183,9 @@ namespace FinanceDashboard.Data
             return expense;
         }
 
-        public ExpensesModel? UpdateExpense(int id, ExpenseDTO dto)
+        public ExpensesModel? UpdateExpense(int id, UpdateExpenseDTO dto)
         {
-            Validate(dto);
+            //Validate(dto);
 
             var expense = _db.Expenses.Find(id);
             if (expense is null)
@@ -189,10 +193,27 @@ namespace FinanceDashboard.Data
                 return null;
             }
 
-            CopyValues(dto, expense);
+            expense.Expense = dto.Expense ?? expense.Expense;
+            expense.Note = !dto.Note.IsNullOrEmpty() ? dto.Note : expense.Note;
+
             _db.SaveChanges();
 
             return expense;
+        }
+
+        public async Task<bool> DeleteAsync(int id)
+        {
+            var expense = await _db.Expenses
+                .FirstOrDefaultAsync(e => e.Id == id);
+
+            if (expense == null)
+                return false;
+
+            _db.Expenses.Remove(expense);
+
+            await _db.SaveChangesAsync();
+
+            return true;
         }
 
         private static void Validate(ExpenseDTO dto) =>

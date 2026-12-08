@@ -1,64 +1,133 @@
 ﻿@page "/weather"
-@attribute [StreamRendering]
+@* @attribute [StreamRendering] *@
+
+@rendermode @(new InteractiveServerRenderMode(prerender: false))
+@using System.Globalization
+@using FinanceDashboard.Client.Components
+@using FinanceDashboard.Client.Services
+@using FinanceDashboard.Client.DTO
+@using FinanceDashboard.Client.Model
+@using FinanceDashboard.Model
+@using System.Net
+@* @using ApexCharts; *@
+@using MudBlazor;
+@using MudBlazor.Charts
+@using static MudBlazor.CategoryTypes
+@inject IFortuneService FortuneService
 
 <PageTitle>Weather</PageTitle>
+<MudPopoverProvider />
 
-<h1>Weather</h1>
+@if (errorMessage is not null)
+{
+    <div class="alert alert-danger" role="alert">@errorMessage</div>
+}
 
-<p>This component demonstrates showing data.</p>
-
-@if (forecasts == null)
+@if (isLoading)
 {
     <p><em>Loading...</em></p>
 }
 else
 {
-    <table class="table">
-        <thead>
-            <tr>
-                <th>Date</th>
-                <th>Temp. (C)</th>
-                <th>Temp. (F)</th>
-                <th>Summary</th>
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var forecast in forecasts)
-            {
-                <tr>
-                    <td>@forecast.Date.ToShortDateString()</td>
-                    <td>@forecast.TemperatureC</td>
-                    <td>@forecast.TemperatureF</td>
-                    <td>@forecast.Summary</td>
-                </tr>
-            }
-        </tbody>
-    </table>
+    <MudPaper Outlined="true" Elevation="0" Class="pa-4 mb-4">
+        <MudText Typo="Typo.h5">Fortune history</MudText>
+        <MudText Typo="Typo.body2" Color="Color.Secondary" Class="mb-3">@ChartSubtitle</MudText>
+
+        @if (fortuneModels.Count >= 2)
+        {
+            @* Time series chart: every point sits at its real date on the x-axis. *@
+            <MudChart T="double"
+                      ChartType="ChartType.Timeseries"
+                      ChartSeries="@_series"
+                      ChartOptions="_options"
+                      Width="100%"
+                      Height="420px" />
+        }
+        else
+        {
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">
+                At least two fortune entries are needed to draw a line.
+            </MudAlert>
+        }
+    </MudPaper>
+
+    <MudTable Items="@fortuneModels" Hover="true" RowsPerPage="10" SortLabel="Sort By" Breakpoint="Breakpoint.Sm" LoadingProgressColor="Color.Info">
+
+        <HeaderContent>
+            <MudTh>guid</MudTh>
+            <MudTh>worth</MudTh>
+            <MudTh>date</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="guid">@context.Guid</MudTd>
+            <MudTd DataLabel="worth">@context.Worth</MudTd>
+            <MudTd DataLabel="date">@context.Timestamp</MudTd>
+        </RowTemplate>
+    </MudTable>
 }
 
 @code {
-    private WeatherForecast[]? forecasts;
+    private bool isLoading = true;
+    private List<FortuneModel> fortuneModels = new();
+
+    private string? errorMessage;
+
+    // MudBlazor time series chart: the x position of a point is its real date,
+    // so uneven gaps between two entries are drawn to scale.
+    private List<ChartSeries<double>> _series = new();
+
+    private readonly TimeSeriesChartOptions _options = new()
+        {
+            ShowDataMarkers = true,
+            LineStrokeWidth = 3,
+            XAxisTitle = "Date",
+            YAxisTitle = "Fortune (€)",
+            YAxisFormat = "N0",
+            YAxisRequireZeroPoint = false,        // let the axis start near the data, otherwise the line looks flat
+            TimeLabelFormat = "dd.MM.yy",         // x-axis labels: dates (the default would show hours and minutes)
+            TooltipTimeLabelFormat = "dd.MM.yyyy"
+        };
+
+    private string ChartSubtitle => fortuneModels.Count == 0
+        ? "No entries yet"
+        : $"{fortuneModels[0].Timestamp:dd.MM.yyyy} – {fortuneModels[^1].Timestamp:dd.MM.yyyy} · {fortuneModels.Count} entries · latest {fortuneModels[^1].Worth:N2} €";
 
     protected override async Task OnInitializedAsync()
     {
-        // Simulate asynchronous loading to demonstrate streaming rendering
-        await Task.Delay(500);
-
-        var startDate = DateOnly.FromDateTime(DateTime.Now);
-        var summaries = new[] { "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching" };
-        forecasts = Enumerable.Range(1, 5).Select(index => new WeatherForecast
+        try
         {
-            Date = startDate.AddDays(index),
-            TemperatureC = Random.Shared.Next(-20, 55),
-            Summary = summaries[Random.Shared.Next(summaries.Length)]
-        }).ToArray();
+            fortuneModels = FortuneService.GetAll()
+                .OrderBy(x => x.Timestamp)
+                .ToList();
+
+            _series = new List<ChartSeries<double>>
+            {
+                new()
+                {
+                    Name = "Fortune",
+                    Data = fortuneModels
+                        .Select(x => new TimeValue<double>(x.Timestamp, x.Worth))
+                        .ToArray()
+                }
+            };
+
+            if (fortuneModels.Count >= 2)
+            {
+                // About six labels on the x-axis, whatever the time span is (never closer than one day).
+                var spanInDays = (fortuneModels[^1].Timestamp - fortuneModels[0].Timestamp).TotalDays;
+                _options.TimeLabelSpacing = TimeSpan.FromDays(Math.Max(1, Math.Ceiling(spanInDays / 6)));
+            }
+        }
+        catch (Exception ex)
+        {
+            ReportError(ex);
+        }
+        finally
+        {
+            isLoading = false;
+        }
     }
 
-    private class WeatherForecast
-    {
-        public DateOnly Date { get; set; }
-        public int TemperatureC { get; set; }
-        public string? Summary { get; set; }
-        public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-    }
+    private void ReportError(Exception ex) =>
+    errorMessage = $"Could not load data from the database: {ex.Message}";
 }

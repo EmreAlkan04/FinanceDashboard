@@ -21,6 +21,7 @@ namespace FinanceDashboard.Client.Services
 
         List<CategoryCostDTO> ExpenseByCategory(int? year = null, int? month = null);
         List<double> MonthlyExpense(int? year = null);
+        double CurrentMonthExpense();
         double PercentageConverter(string category, double expenseOfCategory, int? year = null);
         List<FinanceDashboard.Model.ExpensesModel> Ranking(double? minExp = 00.00, int? year = null);
 
@@ -32,7 +33,9 @@ namespace FinanceDashboard.Client.Services
         Task<List<int>> GetAllYears();
         ExpensesModel? GetById(int id);
         ExpensesModel AddExpense(ExpenseDTO expenseDTO);
-        ExpensesModel? UpdateExpense(int id, ExpenseDTO expenseDTO);
+        ExpensesModel? UpdateExpense(int id, UpdateExpenseDTO expenseDTO);
+        Task<bool> DeleteAsync(int id);
+
         //Task<int> ImageReceiverAsync(CancellationToken cancellationToken = default);
     }
 }

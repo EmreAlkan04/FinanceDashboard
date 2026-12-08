@@ -5,16 +5,18 @@
 @using FinanceDashboard.Client.Components
 @using FinanceDashboard.Client.Services
 @using FinanceDashboard.Model
+@using MudBlazor.Charts;
 @using System.Net
 @* @using ApexCharts; *@
 @using MudBlazor;
 @using static MudBlazor.CategoryTypes
 @inject IExpenseService ExpenseService
+@inject ISnackbar Snackbar
 
 <PageTitle>Expenses</PageTitle>
 <MudPopoverProvider />
+<MudSnackbarProvider />
 
-<h1>Expenses for @universalYear</h1>
 
 @if (errorMessage is not null)
 {
@@ -27,107 +29,147 @@
 }
 else
 {
-
+    <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Class="mb-4" Spacing="2">
+        <MudText Typo="Typo.h4">Expenses for @universalYear</MudText>
         @* Year buttons *@
-            <YearSelector Years="availableYears" SelectedYear="universalYear" OnSelected="SelectUniversalYear" />
+        @* <YearSelector Years="availableYears" SelectedYear="universalYear" OnSelected="SelectUniversalYear" /> *@
+        <MudDatePicker Label="Select Year" HelperText="@_year?.ToShortDateString()" Date="_year" DateChanged="OnYearConfirmed" OpenTo="OpenTo.Year"
+                       FixMonth="@DateTime.Today.Month" FixDay="@DateTime.Today.Day" DateFormat="yyyy" AutoClose="true" Class="flex-grow-0" Style="min-width: 220px;" />
+    </MudStack>
+
+    <MudGrid Spacing="4">
+        <MudItem xs="12" sm="6">
+            <MudPaper Elevation="2" Class="d-flex flex-column align-start pa-4 mud-width-full">
+                <MudText Typo="Typo.h6">This month</MudText>
+                <MudText Typo="Typo.h4">@Money(totalExpenseCurrentMonth)</MudText>
+            </MudPaper>
+        </MudItem>
+
+        <MudItem xs="12" sm="6">
+            <MudPaper Elevation="2" Class="d-flex flex-column align-end pa-4 mud-width-full">
+                <MudText Typo="Typo.h6">This year</MudText>
+                <MudText Typo="Typo.h4">@Money(totalExpense)</MudText>
+            </MudPaper>
+        </MudItem>
 
         @* Categories table *@
-            <h3>Categories for @(_monthNames.GetValue(selectedMonth).ToString() ?? "") @universalYear</h3>
-            <MudTable Items="@categories"
-                      Dense="true"
-                      Striped="true"
-                      Hover="true"
-                      Elevation="0">
+        <MudItem xs="12" md="6">
+            <MudPaper Elevation="2" Class="d-flex flex-column pa-4 mud-width-full" Style="height: 100%;">
+                <MudText Typo="Typo.h6" Class="mb-2">Categories for @(_monthNames.GetValue(selectedMonth).ToString() ?? "") @universalYear</MudText>
 
-                <HeaderContent>
-                    <MudTh>Category</MudTh>
-                    <MudTh Align="Align.Right">Total</MudTh>
-                    <MudTh Align="Align.Right">Share</MudTh>
-                </HeaderContent>
+                <MudTable Items="@categories"
+                          Dense="true"
+                          Striped="true"
+                          Hover="true"
+                          Elevation="0">
 
-                <RowTemplate>
-                    <MudTd DataLabel="Category">@context.Category</MudTd>
-                    <MudTd DataLabel="Total" Align="Align.Right">@Money(context.Total)</MudTd>
-                    <MudTd DataLabel="Share" Align="Align.Right">@Percent(context.Percent)</MudTd>
-                </RowTemplate>
+                    <HeaderContent>
+                        <MudTh>Category</MudTh>
+                        <MudTh Align="Align.Right">Total</MudTh>
+                        <MudTh Align="Align.Right">Share</MudTh>
+                    </HeaderContent>
 
-                <FooterContent>
-                    <MudTd><strong>Total</strong></MudTd>
-                    <MudTd Align="Align.Right"><strong>@Money(categories.Sum(x => x.Total))</strong></MudTd>
-                    <MudTd Align="Align.Right"><strong>@Percent(categories.Sum(x => x.Percent))</strong>                    </MudTd>
-                </FooterContent>
-            </MudTable>
+                    <RowTemplate>
+                        <MudTd DataLabel="Category">@context.Category</MudTd>
+                        <MudTd DataLabel="Total" Align="Align.Right">@Money(context.Total)</MudTd>
+                        <MudTd DataLabel="Share" Align="Align.Right">@Percent(context.Percent)</MudTd>
+                    </RowTemplate>
+
+                    <FooterContent>
+                        <MudTd><strong>Total</strong></MudTd>
+                        <MudTd Align="Align.Right"><strong>@Money(categories.Sum(x => x.Total))</strong></MudTd>
+                        <MudTd Align="Align.Right"><strong>@Percent(categories.Sum(x => x.Percent))</strong>                    </MudTd>
+                    </FooterContent>
+                </MudTable>
+            </MudPaper>
+        </MudItem>
 
         @* Donut chart *@
-            <MudChart T="double" ChartType="ChartType.Donut" Width="100%" Height="300px" ChartSeries="@DataCategories.AsChartDataSet()" ChartLabels="@LabelCategories">
-                <CustomGraphics>
-                    <text class="mud-donut-text mud-typography-h3" x="50%" y="50%">@Money(DataCategories.Sum())</text>
-                </CustomGraphics>
-            </MudChart>
-
-            @foreach (var item in _monthNames.Select((value, i) => new { i, value }).Where(s => !string.IsNullOrWhiteSpace(s.value)))
-            {
-                <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="@(() => SelectedMonth(item.i))">@item.value</MudButton>
-            }
+        <MudItem xs="12" md="6">
+            <MudPaper Elevation="2" Class="d-flex flex-column align-center pa-4 mud-width-full" Style="height: 100%;">
+                <MudChart T="double" ChartType="ChartType.Donut" Width="100%" Height="300px" ChartSeries="@DataCategories.AsChartDataSet()" ChartLabels="@LabelCategories">
+                    <CustomGraphics>
+                        <text class="mud-donut-text mud-typography-h3" x="50%" y="50%">@Money(DataCategories.Sum())</text>
+                    </CustomGraphics>
+                </MudChart>
+                <MudDatePicker Label="Month Picker (Fixed Year and Day)" HelperText="@_month?.ToShortDateString()" Date="_month" DateChanged="OnMonthConfirmed" OpenTo="OpenTo.Month" FixYear="@universalYear" FixDay="@DateTime.Today.Day" DateFormat="MMM" Class="mt-4" Style="max-width: 260px;" />
+            </MudPaper>
+        </MudItem>
 
         @* Monthly expenses table *@
-        <h3>Monthly expenses</h3>
-        <MudTable Items="monthlyExpenses.Select((expense, index) => new { Month = index + 1, Expense = expense })"
-                  Dense="true" Striped="true" Hover="true" Bordered="false" Elevation="0">
+        <MudItem xs="12" md="6">
+            <MudPaper Elevation="2" Class="d-flex flex-column pa-4 mud-width-full" Style="height: 100%;">
+                <MudText Typo="Typo.h6" Class="mb-2">Monthly expenses</MudText>
 
-            <HeaderContent>
-                <MudTh>Month</MudTh>
-                <MudTh Align="Align.Right">Expenses</MudTh>
-            </HeaderContent>
+                <MudTable Items="monthlyExpenses.Select((expense, index) => new { Month = index + 1, Expense = expense })"
+                          Dense="true" Striped="true" Hover="true" Bordered="false" Elevation="0">
 
-            <RowTemplate>
-                <MudTd DataLabel="Month">@MonthName(context.Month)</MudTd>
-                <MudTd DataLabel="Expenses" Align="Align.Right">@Money(context.Expense)</MudTd>
-            </RowTemplate>
+                    <HeaderContent>
+                        <MudTh>Month</MudTh>
+                        <MudTh Align="Align.Right">Expenses</MudTh>
+                    </HeaderContent>
 
-            <FooterContent>
-                <MudTd><strong>Total</strong></MudTd>
-                <MudTd Align="Align.Right"><strong>@Money(totalExpense)</strong></MudTd>
-            </FooterContent>
-        </MudTable>
+                    <RowTemplate>
+                        <MudTd DataLabel="Month">@MonthName(context.Month)</MudTd>
+                        <MudTd DataLabel="Expenses" Align="Align.Right">@Money(context.Expense)</MudTd>
+                    </RowTemplate>
+
+                    <FooterContent>
+                        <MudTd><strong>Total</strong></MudTd>
+                        <MudTd Align="Align.Right"><strong>@Money(totalExpense)</strong></MudTd>
+                    </FooterContent>
+                </MudTable>
+            </MudPaper>
+        </MudItem>
 
         @* Bar chart *@
-        <MudChart T="double" ChartType="ChartType.Bar" ChartSeries="@_seriesMonthlyExpense" ChartLabels="@_monthNames"
-                  ChartOptions="@_options"
-                  Width="100%"
-                  Height="350px" />
-
+        <MudItem xs="12" md="6">
+            <MudPaper Elevation="2" Class="d-flex flex-column align-center justify-center pa-4 mud-width-full" Style="height: 100%;">
+                <MudChart T="double" ChartType="ChartType.Bar" ChartSeries="@_seriesMonthlyExpense" ChartLabels="@_monthNames"
+                          ChartOptions="@_options"
+                          Width="100%"
+                          Height="350px" />
+            </MudPaper>
+        </MudItem>
 
         @* Table with filte sort*@
-        <MudTable Items="@allEntires" Filter="new Func<ExpensesModel,bool>(FilterFunc1)" Hover="true" RowsPerPage="10" SortLabel="Sort By" Breakpoint="Breakpoint.Sm" LoadingProgressColor="Color.Info">
-            <ToolBarContent>
-                <MudText Typo="Typo.h6">Expenses Table</MudText>
-                <MudSpacer />
-                <MudTextField @bind-Value="searchString"
-                              Placeholder="Search..."
-                              Adornment="Adornment.Start"
-                              AdornmentIcon="@Icons.Material.Filled.Search"
-                              IconSize="Size.Medium"
-                              Class="mt-0" />
-            </ToolBarContent>
-            <HeaderContent>
-                <MudTh><MudTableSortLabel SortBy="new Func<ExpensesModel, object>(x=>x.Id)">Id</MudTableSortLabel></MudTh>
-                <MudTh><MudTableSortLabel InitialDirection="SortDirection.Ascending" SortBy="new Func<ExpensesModel, object>(x=>x.Category)">Category</MudTableSortLabel></MudTh>
-                <MudTh><MudTableSortLabel SortBy="new Func<ExpensesModel, object>(x=>x.Expense)">Expense</MudTableSortLabel></MudTh>
-                <MudTh><MudTableSortLabel SortBy="new Func<ExpensesModel, object>(x=>x.Date)">Date</MudTableSortLabel></MudTh>
-                <MudTh>Note</MudTh>
-            </HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="Id">@context.Id</MudTd>
-                <MudTd DataLabel="Category">@context.Category</MudTd>
-                <MudTd DataLabel="Expense">@Money(context.Expense)</MudTd>
-                <MudTd DataLabel="Date">@context.Date.ToString("dd.MM.yyyy")</MudTd>
-                <MudTd DataLabel="Note">@context.Note</MudTd>
-            </RowTemplate>
-            <PagerContent>
-                <MudTablePager PageSizeOptions="new int[] { 5, 10, 25, 50, 100 }" />
-            </PagerContent>
-        </MudTable>
+        <MudItem xs="12">
+            <MudPaper Elevation="2" Class="d-flex flex-column pa-4 mud-width-full">
+
+                <MudTable Items="@allEntires" Filter="new Func<ExpensesModel,bool>(FilterFunc1)" Hover="true" RowsPerPage="10" SortLabel="Sort By" Breakpoint="Breakpoint.Sm" LoadingProgressColor="Color.Info">
+                    <ToolBarContent>
+                        <MudText Typo="Typo.h6">Expenses Table</MudText>
+                        <MudSpacer />
+                        <MudTextField @bind-Value="searchString"
+                                      Placeholder="Search..."
+                                      Adornment="Adornment.Start"
+                                      AdornmentIcon="@Icons.Material.Filled.Search"
+                                      IconSize="Size.Medium"
+                                      Class="mt-0" />
+                    </ToolBarContent>
+                    <HeaderContent>
+                        <MudTh><MudTableSortLabel SortBy="new Func<ExpensesModel, object>(x=>x.Id)">Id</MudTableSortLabel></MudTh>
+                        <MudTh><MudTableSortLabel InitialDirection="SortDirection.Ascending" SortBy="new Func<ExpensesModel, object>(x=>x.Category)">Category</MudTableSortLabel></MudTh>
+                        <MudTh><MudTableSortLabel SortBy="new Func<ExpensesModel, object>(x=>x.Expense)">Expense</MudTableSortLabel></MudTh>
+                        <MudTh><MudTableSortLabel SortBy="new Func<ExpensesModel, object>(x=>x.Date)">Date</MudTableSortLabel></MudTh>
+                        <MudTh>Note</MudTh>
+                    </HeaderContent>
+                    <RowTemplate>
+                        <MudTd DataLabel="Id">@context.Id</MudTd>
+                        <MudTd DataLabel="Category">@context.Category</MudTd>
+                        <MudTd DataLabel="Expense">@Money(context.Expense)</MudTd>
+                        <MudTd DataLabel="Date">@context.Date.ToString("dd.MM.yyyy")</MudTd>
+                        <MudTd DataLabel="Note">@context.Note</MudTd>
+                    </RowTemplate>
+                    <PagerContent>
+                        <MudTablePager PageSizeOptions="new int[] { 5, 10, 25, 50, 100 }" />
+                    </PagerContent>
+                </MudTable>
+            </MudPaper>
+        </MudItem>
+    </MudGrid>
+
+
 }
 
 @code {
@@ -144,10 +186,11 @@ else
     private List<ExpensesModel> allEntires = new();
     private int totalEntries;
 
-    private List<int> availableYears = new();
+    // private List<int> availableYears = new();
 
     private int universalYear;
     private double totalExpense;
+    private double totalExpenseCurrentMonth;
 
     private List<CategoryRow> categories = new();
 
@@ -170,6 +213,9 @@ else
     private static string[] LabelCategories; /* ["Oil", "Coal", "Gas", "Biomass"]; */
     private int selectedMonth = 12;
     private string searchString = "";
+    private DateTime? _year;
+    private DateTime? _month;
+
     // private bool enabledSorting = true;
 
 
@@ -182,9 +228,12 @@ else
         {
             allEntires = ExpenseService.GetAllEntriesForTable();
             totalEntries = ExpenseService.GetCount();
-            availableYears = (await ExpenseService.GetAllYears()).OrderByDescending(year => year).ToList();
+            // availableYears = (await ExpenseService.GetAllYears()).OrderByDescending(year => year).ToList();
 
-            universalYear = PickInitialYear();
+            // universalYear = PickInitialYear();
+            universalYear = allEntires.OrderByDescending(s => s.Date.Year).Select(s => s.Date.Year).Distinct().First();
+            _year = new DateTime(universalYear, DateTime.Today.Month, DateTime.Today.Day);
+            totalExpenseCurrentMonth = ExpenseService.CurrentMonthExpense();
 
             LoadTotalCost();
             LoadCategories();
@@ -269,7 +318,8 @@ else
             double expense = monthlyExpenses[i - 1];
             monthlyChart.Add(new MonthlyChartDTO(monthName, expense));
         }
- *@     }
+ *@
+    }
 
     // private async Task LoadMissingImages() => await ExpenseService.ImageReceiverAsync();
 
@@ -291,6 +341,36 @@ else
         Reload(LoadRanking);
 
         @* await UpdateApexChart(); *@
+    }
+
+    private async Task OnYearConfirmed(DateTime? date)
+    {
+        if (date is null)
+            return;
+
+        if (!allEntires.Select(s => s.Date.Year).Distinct().Contains(date.Value.Year))
+        {
+            Snackbar.Add($"{date.Value.Year} does not have any entries!", Severity.Error);
+            return;
+        }
+        _year = date;
+
+        await SelectUniversalYear(date.Value.Year);
+    }
+
+    private void OnMonthConfirmed(DateTime? date)
+    {
+        if (date is null)
+            return;
+
+        if (allEntires.Where(s => s.Date.Year.Equals(date.Value.Year) && s.Date.Month.Equals(date.Value.Month)).Count() == 0)
+        {
+            Snackbar.Add($" {date.Value.ToString("MMMM")} {date.Value.Year} does not have any entries!", Severity.Error);
+            return;
+        }
+        _month = date;       //since Month starts with 0 we need to subtract 1 to NOT get the next month after the selected one.
+
+        SelectedMonth(date.Value.Month - 1);
     }
 
     private void SelectedMonth(int monthIndex)
@@ -336,10 +416,10 @@ else
     private void ReportError(Exception ex) =>
         errorMessage = $"Could not load data from the database: {ex.Message}";
 
-    private int PickInitialYear() =>
-        availableYears.Count == 0 || availableYears.Contains(DateTime.Now.Year)
-            ? DateTime.Now.Year
-            : availableYears[0];
+    // private int PickInitialYear() =>
+    //     availableYears.Count == 0 || availableYears.Contains(DateTime.Now.Year)
+    //         ? DateTime.Now.Year
+    //         : availableYears[0];
 
 
     private static string Money(double value) => $"{value:N2} €";
