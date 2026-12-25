@@ -1,4 +1,5 @@
 ﻿@page "/counter"
+@attribute [Authorize]
 @* @rendermode InteractiveServer *@
 @rendermode @(new InteractiveServerRenderMode(prerender: false))
 @using System.Globalization
@@ -7,11 +8,13 @@
 @using FinanceDashboard.Model
 @using MudBlazor.Charts;
 @using System.Net
+@using Microsoft.AspNetCore.Authorization
 @* @using ApexCharts; *@
 @using MudBlazor;
 @using static MudBlazor.CategoryTypes
 @inject IExpenseService ExpenseService
 @inject ISnackbar Snackbar
+
 
 <PageTitle>Expenses</PageTitle>
 <MudPopoverProvider />
@@ -240,7 +243,6 @@ else
             LoadMonthlyExpenses();
             // await LoadMissingImages();
             LoadRanking(); // last: if it fails, the rest of the page is already filled
-
         }
         catch (Exception ex)
         {

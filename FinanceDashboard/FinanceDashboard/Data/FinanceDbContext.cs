@@ -9,18 +9,22 @@ namespace FinanceDashboard.Data
 
         public const int CategoryNameMaxLength = 100;
         public const int NoteMaxLength = 500;
+        public string? CurrentUser { get; } = string.Empty;
 
         public FinanceDbContext(
-            DbContextOptions<FinanceDbContext> options) : base(options)
+            DbContextOptions<FinanceDbContext> options, IUserService userService) : base(options)
         {
-
+            CurrentUser = userService.UserId;
         }
 
         public DbSet<ExpensesModel> Expenses => Set<ExpensesModel>();
         public DbSet<FortuneModel> Fortune => Set<FortuneModel>();
+        public DbSet<UserModel> Users => Set<UserModel>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
+            base.OnModelCreating(modelBuilder);
+
             modelBuilder.Entity<ExpensesModel>(entity =>
             {
                 entity.ToTable("Expenses");
@@ -42,6 +46,31 @@ namespace FinanceDashboard.Data
                 //entity.Property(e => e.Image)
                 //    .HasColumnType("varbinary(max)")
                 //    .IsRequired(false);
+
+                entity.HasOne(e => e.User)
+                        .WithMany(u => u.Expenses)
+                        .HasForeignKey(e => e.UserId)
+                        .IsRequired();
+
+                entity.HasQueryFilter(e => e.UserId == CurrentUser);
+
+            });
+
+            modelBuilder.Entity<UserModel>(entity =>
+            {
+                entity.HasKey(u => u.Id);
+
+                entity.Property(u => u.Email)
+                        .IsRequired();
+
+                entity.Property(u => u.Name)
+                .HasMaxLength(250);
+
+                entity.Property(u => u.Surname)
+                .HasMaxLength(250);
+
+                entity.HasIndex(u => u.Id)
+                        .IsUnique();
             });
 
             modelBuilder.Entity<FortuneModel>(entity =>

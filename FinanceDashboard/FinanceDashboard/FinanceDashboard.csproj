@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\FinanceDashboard.Client\FinanceDashboard.Client.csproj" />
+    <PackageReference Include="AspNet.Security.OAuth.Apple" Version="9.4.1" />
     <PackageReference Include="Appwrite" Version="11.7.0" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="9.0.23" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="9.0.23" />

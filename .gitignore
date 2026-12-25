@@ -6,6 +6,9 @@
 # Environment variables
 .env
 
+# Apple Sign In private keys
+*.p8
+
 # User-specific files
 *.rsuser
 *.suo

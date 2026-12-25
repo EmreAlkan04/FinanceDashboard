@@ -19,12 +19,14 @@ namespace FinanceDashboard.Data
     {
         private readonly FinanceDbContext _db;
         private readonly IConfiguration configuration;
+        private readonly IUserService _userService;
         //private readonly ImageSettings _imageSettings;
 
-        public ExpenseService(FinanceDbContext db, IConfiguration configuration/*, IOptions<ImageSettings> imageSettings*/)
+        public ExpenseService(FinanceDbContext db, IConfiguration configuration/*, IOptions<ImageSettings> imageSettings*/, IUserService userService)
         {
             _db = db;
             this.configuration = configuration;
+            _userService = userService;
             //_imageSettings = imageSettings.Value;
         }
 
@@ -177,6 +179,8 @@ namespace FinanceDashboard.Data
             var expense = new ExpensesModel();
             CopyValues(dto, expense);
 
+            expense.UserId = _userService.UserId; 
+
             _db.Expenses.Add(expense);
             _db.SaveChanges(); // a DbUpdateException is not caught here; the API's exception filter reports it
 
@@ -194,7 +198,7 @@ namespace FinanceDashboard.Data
             }
 
             expense.Expense = dto.Expense ?? expense.Expense;
-            expense.Note = !dto.Note.IsNullOrEmpty() ? dto.Note : expense.Note;
+            expense.Note = !string.IsNullOrEmpty(dto.Note) ? dto.Note : expense.Note;
 
             _db.SaveChanges();
 

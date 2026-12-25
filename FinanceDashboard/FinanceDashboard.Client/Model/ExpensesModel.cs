@@ -24,5 +24,11 @@
         public DateTime Date { get; set; }
         public string? Note { get; set; }
         //public byte[]? Image { get; set; }
+
+        public string UserId { get; set; } = null!;
+
+        // Navigation property
+        public UserModel User { get; set; } = null!;
+
     }
 }

@@ -25,6 +25,21 @@
                 <span class="bi bi-list-nested-nav-menu" aria-hidden="true"></span> Weather
             </NavLink>
         </div>
+
+        <div class="nav-item px-3">
+            <AuthorizeView>
+                <Authorized>
+                    <a class="nav-link" href="account/logout">
+                        Sign out (@context.User.FindFirst(ClaimTypes.Email)?.Value)
+                    </a>
+                </Authorized>
+                <NotAuthorized>
+                    <a class="nav-link" href="account/login">
+                        Sign in with Apple
+                    </a>
+                </NotAuthorized>
+            </AuthorizeView>
+        </div>
     </nav>
 </div>
 
